@@ -73,5 +73,11 @@ class APITests(unittest.TestCase):
         self.assertIn("Missing applicable workflow: go.yml", blockers)
         self.assertFalse(any("Incomplete changed-file" in b for b in blockers))
 
+    def test_a_file_listed_twice_counts_once(self):
+        # GitHub lists a link that becomes a file as removed and added, and counts one changed file.
+        api = FakeAPI()
+        api.files = [{"filename": "AGENTS.md", "status": "removed"}, {"filename": "AGENTS.md", "status": "added"}]
+        self.assertEqual(snapshot(api, "ghostnet-labs/docs", 7, self.profile)[1], [])
+
 if __name__ == "__main__":
     unittest.main()

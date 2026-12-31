@@ -195,7 +195,7 @@ def snapshot(api, repo, number, profile):
     if needs_external_build(profile, files):
         blockers = [b for b in blockers if not b.startswith("Package changes need a current-head integration build")]
         blockers.extend(external_build_blockers(api, repo, pr, files, profile))
-    if len(records) != pr["changed_files"]:
+    if len({f["filename"] for f in records}) != pr["changed_files"]:  # a changed file type is listed twice
         blockers.append("Incomplete changed-file inventory; cannot establish applicable tests")
     checks = api.pages(f"repos/{repo}/commits/{pr['head']['sha']}/check-runs", "check_runs")
     blockers.extend(check_blockers(checks))
