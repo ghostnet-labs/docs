@@ -10,7 +10,7 @@
         "hosted-runner",
         "pr-concurrency"
       ],
-      "reason": "Handle passing PRs: pull_request_target/workflow_run job with a write token in one manet-auto-merge concurrency group; a newer trigger replaces a queued or running sweep (cancel-in-progress true). Stays hosted with a 6-hourly fallback cron ('N */6 * * *') until the merge pipeline thread ships its event-driven replacement."
+      "reason": "Handle passing PRs: workflow_run job with a write token in one manet-auto-merge concurrency group; a newer trigger replaces a queued or running sweep (cancel-in-progress true). Stays hosted with a 6-hourly fallback cron ('N */6 * * *') until the merge pipeline thread ships its event-driven replacement."
     },
     {
       "repo": "OpenVLM",
@@ -31,7 +31,7 @@
         "hosted-runner",
         "pr-concurrency"
       ],
-      "reason": "Handle passing PRs: pull_request_target/workflow_run job with a write token in one manet-auto-merge concurrency group; a newer trigger replaces a queued or running sweep (cancel-in-progress true). Stays hosted with a 6-hourly fallback cron ('N */6 * * *') until the merge pipeline thread ships its event-driven replacement."
+      "reason": "Handle passing PRs: workflow_run job with a write token in one manet-auto-merge concurrency group; a newer trigger replaces a queued or running sweep (cancel-in-progress true). Stays hosted with a 6-hourly fallback cron ('N */6 * * *') until the merge pipeline thread ships its event-driven replacement."
     },
     {
       "repo": "firmware",
@@ -137,7 +137,7 @@
         "hosted-runner",
         "pr-concurrency"
       ],
-      "reason": "Handle passing PRs: pull_request_target/workflow_run job with a write token in one manet-auto-merge concurrency group; a newer trigger replaces a queued or running sweep (cancel-in-progress true). Stays hosted with a 6-hourly fallback cron ('N */6 * * *') until the merge pipeline thread ships its event-driven replacement."
+      "reason": "Handle passing PRs: workflow_run job with a write token in one manet-auto-merge concurrency group; a newer trigger replaces a queued or running sweep (cancel-in-progress true). Stays hosted with a 6-hourly fallback cron ('N */6 * * *') until the merge pipeline thread ships its event-driven replacement."
     },
     {
       "repo": "luci",
@@ -199,7 +199,7 @@
         "hosted-runner",
         "pr-concurrency"
       ],
-      "reason": "Handle passing PRs: pull_request_target/workflow_run job with a write token in one manet-auto-merge concurrency group; a newer trigger replaces a queued or running sweep (cancel-in-progress true). Stays hosted with a 6-hourly fallback cron ('N */6 * * *') until the merge pipeline thread ships its event-driven replacement."
+      "reason": "Handle passing PRs: workflow_run job with a write token in one manet-auto-merge concurrency group; a newer trigger replaces a queued or running sweep (cancel-in-progress true). Stays hosted with a 6-hourly fallback cron ('N */6 * * *') until the merge pipeline thread ships its event-driven replacement."
     },
     {
       "repo": "openmanetd",
@@ -248,7 +248,7 @@
         "hosted-runner",
         "pr-concurrency"
       ],
-      "reason": "Handle passing PRs: pull_request_target/workflow_run job with a write token in one manet-auto-merge concurrency group; a newer trigger replaces a queued or running sweep (cancel-in-progress true). Stays hosted with a 6-hourly fallback cron ('N */6 * * *') until the merge pipeline thread ships its event-driven replacement."
+      "reason": "Handle passing PRs: workflow_run job with a write token in one manet-auto-merge concurrency group; a newer trigger replaces a queued or running sweep (cancel-in-progress true). Stays hosted with a 6-hourly fallback cron ('N */6 * * *') until the merge pipeline thread ships its event-driven replacement."
     },
     {
       "repo": "packages",
@@ -268,7 +268,7 @@
         "hosted-runner",
         "pr-concurrency"
       ],
-      "reason": "Handle passing PRs: pull_request_target/workflow_run job with a write token in one manet-auto-merge concurrency group; a newer trigger replaces a queued or running sweep (cancel-in-progress true). Stays hosted with a 6-hourly fallback cron ('N */6 * * *') until the merge pipeline thread ships its event-driven replacement."
+      "reason": "Handle passing PRs: workflow_run job with a write token in one manet-auto-merge concurrency group; a newer trigger replaces a queued or running sweep (cancel-in-progress true). Stays hosted with a 6-hourly fallback cron ('N */6 * * *') until the merge pipeline thread ships its event-driven replacement."
     },
     {
       "repo": "protobufs",
