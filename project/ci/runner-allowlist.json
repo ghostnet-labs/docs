@@ -49,7 +49,7 @@
       "rules": [
         "fork-pr-self-hosted"
       ],
-      "reason": "Looks for an earlier green build of the same inputs (firmware #88). runs-on is the event guard `(github.event_name != 'pull_request' || HEAD) && Macs || 'ubuntu-24.04'`, so fork PRs stay hosted and the schedule/workflow_dispatch full build uses the Macs. Allowlisted for the same reason as the build job: the audit rejects the event form in a workflow_call workflow, and every caller of build-firmware.yml triggers only on pull_request, schedule or workflow_dispatch."
+      "reason": "Looks for an earlier green build of the same inputs (firmware #88). runs-on is the event guard `(github.event_name != 'pull_request' || HEAD) && 'ghostnet-linux-arm64' || 'ubuntu-24.04'`, so fork PRs stay hosted and the schedule/workflow_dispatch full build uses the Studio. Allowlisted for the same reason as the build job: the audit rejects the event form in a workflow_call workflow, and every caller of build-firmware.yml triggers only on pull_request, schedule or workflow_dispatch."
     },
     {
       "repo": "firmware",

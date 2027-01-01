@@ -22,7 +22,7 @@ runs. Each rule names a failure that already happened once:
   fork-pr-self-hosted
                     A workflow that runs on pull_request puts a job on a
                     self-hosted runner with no fork guard. A fork PR could then
-                    run its own code on Justin's Macs or the ARC runners. The
+                    run its own code on Justin's Mac Studio. The
                     runs-on must pick self-hosted only when the PR head repo is
                     this repo and fall back to a GitHub-hosted label. Three forms
                     pass (HEAD is `github.event.pull_request.head.repo.full_name
@@ -44,7 +44,7 @@ runs. Each rule names a failure that already happened once:
                     Each form may add the Studio fallback term
                     `needs.studio.outputs.<pool> != 'false' &&` (or, in a
                     reusable workflow, `inputs.studio_<pool> != 'false' &&`) right before
-                    the self-hosted pick (mac, arc or build, matching the
+                    the self-hosted pick (arc or build, matching the
                     labels), so same-repo work also goes hosted while that
                     Studio pool is offline. The `studio` job itself runs on
                     HOSTED_IMAGE with one step, the pinned docs
@@ -185,7 +185,7 @@ def is_self_hosted(runs_on) -> bool:
 
     A fork-PR fallback expression such as
     `${{ head.repo.full_name == github.repository && fromJSON('["self-hosted", ...]') || 'ubuntu-latest' }}`
-    counts as self-hosted: same-repo work goes to the Macs. ARC scale-set
+    counts as self-hosted: same-repo work goes to the Studio. ARC scale-set
     names are recognized as exact static labels or the canonical trusted-event
     ARC/fork-hosted fallback. Other dynamic ARC routes need policy review.
     """
@@ -215,18 +215,18 @@ _PICK = r"(?:fromJSON\('(?P<sel>[^']*)'\)|'(?P<lit>[^']*)')"
 # is offline (docs .github/actions/studio-runners). It can only add hosted
 # routes, never self-hosted ones, and must name the pool the labels belong to.
 # A reusable workflow gets the answer from its caller as `inputs.studio_<pool>`.
-_STUDIO = r"(?:(?:needs\.studio\.outputs\.|inputs\.studio_)(?P<pool>mac|arc|build) != 'false' && )?"
+_STUDIO = r"(?:(?:needs\.studio\.outputs\.|inputs\.studio_)(?P<pool>arc|build) != 'false' && )?"
 STUDIO_ACTION = re.compile(r"^ghostnet-labs/docs/\.github/actions/studio-runners@[0-9a-f]{40}$")
 _FALLBACK = r"'(?P<fb>(?:ubuntu|macos|windows)-[A-Za-z0-9._-]+)'"
-# `${{ HEAD && self-hosted-labels || 'hosted' }}`: forks never get the Macs.
+# `${{ HEAD && self-hosted-labels || 'hosted' }}`: forks never get the Studio.
 _GUARD_PLAIN = re.compile(r"^\$\{\{ " + _HEAD_IS_REPO + " && " + _STUDIO + _PICK + r" \|\| " + _FALLBACK + r" \}\}$")
 # `${{ (event_name != 'pull_request' || HEAD) && ... }}`: lets push events use
-# the Macs. Only safe when every trigger is one where event_name cannot be a
+# the Studio. Only safe when every trigger is one where event_name cannot be a
 # pull_request_target-style event (see SAFE_FOR_EVENT_GUARD).
 _GUARD_EVENT = re.compile(r"^\$\{\{ \(github\.event_name != 'pull_request' \|\| " + _HEAD_IS_REPO
                           + r"\) && " + _STUDIO + _PICK + r" \|\| " + _FALLBACK + r" \}\}$")
 # `${{ event_name == 'pull_request' && HEAD && ... }}`: only a same-repository
-# pull_request run gets the Macs; push, delete and every other event stay on the
+# pull_request run gets the Studio; push, delete and every other event stay on the
 # hosted fallback. Safe whatever else the workflow triggers on, because a
 # pull_request_target event never matches the first term.
 _GUARD_PR_ONLY = re.compile(r"^\$\{\{ github\.event_name == 'pull_request' && " + _HEAD_IS_REPO + " && " + _STUDIO + _PICK
@@ -235,7 +235,7 @@ SAFE_FOR_EVENT_GUARD = frozenset({"pull_request", "push", "schedule", "workflow_
 
 
 def _picked_pool(sel: str):
-    """The Studio pool (mac, arc, build) a guard's self-hosted pick belongs to."""
+    """The Studio pool (arc, build) a guard's self-hosted pick belongs to."""
     try:
         labels = json.loads(sel)
     except ValueError:
@@ -245,8 +245,6 @@ def _picked_pool(sel: str):
         return "arc"
     if "openwrt-build" in names:
         return "build"
-    if "self-hosted" in names and "macos" in names:
-        return "mac"
     return None
 
 
@@ -293,7 +291,7 @@ def has_fork_guard(runs_on, allow_event_form: bool = True) -> bool:
     return m is not None and _guard_picks_self_hosted(m)
 
 
-_STUDIO_TERM = re.compile(r"(?:needs\.studio\.outputs\.|inputs\.studio_)(mac|arc|build) != 'false' && ")
+_STUDIO_TERM = re.compile(r"(?:needs\.studio\.outputs\.|inputs\.studio_)(arc|build) != 'false' && ")
 
 
 def _studio_split(runs_on):
