@@ -3,8 +3,6 @@ on:
   workflow_run:
     workflows: ["Manet merge gate","Project record checks","Documentation website build"]
     types: [completed]
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled, edited]
   pull_request_review:
     types: [submitted, dismissed]
   # Low-frequency fallback for dependencies and resolved conversations that
@@ -26,10 +24,6 @@ concurrency:
 jobs:
   merge:
     name: Handle passing PRs
-    # Same-repo and non-PR events use the self-hosted Linux ARM64 pool. Fork
-    # PRs (pull_request_target) stay on hosted runners. This job only runs the
-    # pinned policy script from the base repo and calls the API; it must never
-    # check out or execute PR-head code.
     # Hosted on purpose: this job holds a write token, so it must not share a persistent
     # self-hosted runner with jobs that run PR code. Revisit with dedicated JIT runners.
     runs-on: ubuntu-24.04
