@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Tell jobs whether the Mac Studio's runner pools are online, and rescue runs stuck on them.
 
-Same-repository CI runs on Justin's Mac Studio: the macOS runners on the host,
-the ARC pods in the ci-k3s VM, and the OpenWrt builders. When the Studio is
+Same-repository CI runs on Justin's Mac Studio, in virtual machines: the ARC
+pods in the ci-k3s VM, and the OpenWrt builders. When the Studio is
 off, those jobs wait 24 hours and GitHub cancels them, so no PR can merge
 (docs #197 waited from 2026-11-22 until it was cancelled). This picks a
 GitHub-hosted runner instead while a pool is offline, so hosted minutes are
 spent only during an outage.
 
-  pick    writes mac=, arc= and build= ("true" or "false") to $GITHUB_OUTPUT for
+  pick    writes arc= and build= ("true" or "false") to $GITHUB_OUTPUT for
           the docs action .github/actions/studio-runners. Workflows route a job
           with `needs.studio.outputs.<pool> != 'false' && <self-hosted> || <hosted>`,
           so a missing or failed answer keeps today's self-hosted route.
@@ -24,11 +24,9 @@ How a pool counts as offline:
 
   * With RUNNER_READ_TOKEN (fine-grained PAT owned by ghostnet-labs with the
     organization permission "Self-hosted runners: Read-only"), the org runner
-    list decides: mac and build are offline when none of their runners is
-    online. ARC pods exist only while they run a job, so arc is online while
-    any ARC pod or any macOS runner (same host) is online, and offline when
-    neither is and an ARC job has waited 30+ minutes, or the macOS runners are
-    offline too.
+    list decides: build is offline when none of its runners is online. ARC pods
+    exist only while they run a job, so arc is offline when none is online and
+    an ARC job has waited 30+ minutes.
   * Without it (or when GitHub rejects it), this repository's own jobs decide:
     a pool is offline when one of its jobs has waited 30+ minutes, or was
     cancelled after waiting 30+ minutes without a runner, and no job on that
@@ -55,7 +53,7 @@ from typing import Callable, Dict, List, Optional
 
 API = "https://api.github.com"
 ORG = "ghostnet-labs"
-POOLS = ("mac", "arc", "build")
+POOLS = ("arc", "build")
 ARC_LABELS = frozenset({"ghostnet-linux-arm64", "ghostnet-linux-arm64-large", "ghostnet-gate"})
 # Retired VMs stay listed as offline forever; they say nothing about the Studio.
 RETIRED = (re.compile(r"^studio-ubuntu-"), re.compile(r"^gh-ubuntu"))
@@ -118,8 +116,6 @@ def pool_of(labels) -> Optional[str]:
         return "arc"
     if "openwrt-build" in names:
         return "build"
-    if "self-hosted" in names and "macos" in names:
-        return "mac"
     return None
 
 
@@ -180,19 +176,15 @@ def decide(online: Optional[Dict[str, int]], ev: Dict[str, dict]) -> Dict[str, d
     """{pool: {"online": bool, "why": str}}. online is None when the runner list is unreadable."""
     out: Dict[str, dict] = {}
     if online is not None:
-        out["mac"] = {"online": online["mac"] > 0,
-                      "why": f"{online['mac']} macOS runner(s) online"}
         out["build"] = {"online": online["build"] > 0,
                         "why": f"{online['build']} OpenWrt build runner(s) online"}
         waits = [w for w in unanswered(ev["arc"]) if w["live"]]
         if online["arc"] > 0:
             out["arc"] = {"online": True, "why": f"{online['arc']} ARC pod(s) online"}
-        elif online["mac"] == 0:
-            out["arc"] = {"online": False, "why": "no ARC pod and no macOS runner online (same host)"}
         elif waits:
             out["arc"] = {"online": False, "why": f"no ARC pod online and a job has waited 30+ minutes: {waits[0]['url']}"}
         else:
-            out["arc"] = {"online": True, "why": "macOS runners online (ARC runs on the same host)"}
+            out["arc"] = {"online": True, "why": "no ARC job has waited 30+ minutes"}
         return out
     for pool in POOLS:
         waits = unanswered(ev[pool])

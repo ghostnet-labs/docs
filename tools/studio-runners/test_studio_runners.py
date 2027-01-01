@@ -71,7 +71,6 @@ class FakeGitHub:
 
 class PoolOfTest(unittest.TestCase):
     def test_labels(self):
-        self.assertEqual(sr.pool_of(MAC), "mac")
         self.assertEqual(sr.pool_of(["ghostnet-gate"]), "arc")
         self.assertEqual(sr.pool_of(["ghostnet-linux-arm64-large"]), "arc")
         self.assertEqual(sr.pool_of(BUILD), "build")
@@ -84,11 +83,11 @@ class PoolOfTest(unittest.TestCase):
 class CountOnlineTest(unittest.TestCase):
     def test_counts_and_skips_retired(self):
         counts = sr.count_online([
-            runner("studio-mac-1", MAC), runner("studio-mac-2", MAC, "offline"),
+            runner("justins-mac", MAC), runner("ghostnet-gate-abc", ["ghostnet-gate"], "offline"),
             runner("studio-build-1", BUILD, "offline"), runner("gh-ubuntu-1", BUILD),
             runner("ghostnet-linux-arm64-abc", ARC),
         ])
-        self.assertEqual(counts, {"mac": 1, "arc": 1, "build": 0})
+        self.assertEqual(counts, {"arc": 1, "build": 0})
 
 
 class DecideWithRunnerListTest(unittest.TestCase):
@@ -96,33 +95,28 @@ class DecideWithRunnerListTest(unittest.TestCase):
         return sr.job_evidence(list(jobs), NOW)
 
     def test_all_online(self):
-        v = sr.decide({"mac": 3, "arc": 0, "build": 1}, self.ev())
+        v = sr.decide({"arc": 0, "build": 1}, self.ev())
         self.assertTrue(all(v[p]["online"] for p in sr.POOLS))
-        self.assertIn("same host", v["arc"]["why"])
 
     def test_studio_off(self):
-        v = sr.decide({"mac": 0, "arc": 0, "build": 0}, self.ev())
+        stuck = job(ARC, status="queued", conclusion=None, created=NOW - timedelta(minutes=45))
+        v = sr.decide({"arc": 0, "build": 0}, self.ev([stuck]))
         self.assertFalse(any(v[p]["online"] for p in sr.POOLS))
-
-    def test_macbook_builder_keeps_build_pool(self):
-        v = sr.decide({"mac": 0, "arc": 0, "build": 1}, self.ev())
-        self.assertTrue(v["build"]["online"])
-        self.assertFalse(v["mac"]["online"])
 
     def test_arc_pod_listed_is_online_even_if_queue_is_long(self):
         stuck = job(ARC, status="queued", conclusion=None, created=NOW - timedelta(hours=2))
-        v = sr.decide({"mac": 1, "arc": 1, "build": 1}, self.ev([stuck]))
+        v = sr.decide({"arc": 1, "build": 1}, self.ev([stuck]))
         self.assertTrue(v["arc"]["online"])
 
     def test_arc_down_when_no_pod_and_job_waits(self):
         stuck = job(ARC, status="queued", conclusion=None, created=NOW - timedelta(minutes=45))
-        v = sr.decide({"mac": 2, "arc": 0, "build": 1}, self.ev([stuck]))
+        v = sr.decide({"arc": 0, "build": 1}, self.ev([stuck]))
         self.assertFalse(v["arc"]["online"])
-        self.assertTrue(v["mac"]["online"])
+        self.assertTrue(v["build"]["online"])
 
     def test_short_arc_wait_is_not_an_outage(self):
         queued = job(ARC, status="queued", conclusion=None, created=NOW - timedelta(minutes=10))
-        v = sr.decide({"mac": 2, "arc": 0, "build": 1}, self.ev([queued]))
+        v = sr.decide({"arc": 0, "build": 1}, self.ev([queued]))
         self.assertTrue(v["arc"]["online"])
 
 
@@ -132,42 +126,41 @@ class DecideFromJobsTest(unittest.TestCase):
         self.assertTrue(all(v[p]["online"] for p in sr.POOLS))
 
     def test_expired_wait_marks_pool_and_host_offline(self):
-        # docs #197: the gate waited 24 hours on the Macs and was cancelled.
+        # docs #197: the gate waited 24 hours for a runner and was cancelled.
         created = NOW - timedelta(hours=30)
-        expired = job(MAC, conclusion="cancelled", created=created, completed=created + timedelta(hours=24))
+        expired = job(ARC, conclusion="cancelled", created=created, completed=created + timedelta(hours=24))
         v = sr.decide(None, sr.job_evidence([expired], NOW))
-        self.assertFalse(v["mac"]["online"])
-        self.assertFalse(v["arc"]["online"])  # no evidence of its own: follows the host
-        self.assertFalse(v["build"]["online"])
+        self.assertFalse(v["arc"]["online"])
+        self.assertFalse(v["build"]["online"])  # no evidence of its own: follows the host
 
     def test_later_runner_clears_the_wait(self):
         created = NOW - timedelta(hours=30)
-        expired = job(MAC, conclusion="cancelled", created=created, completed=created + timedelta(hours=24))
-        ok = job(MAC, created=NOW - timedelta(hours=2), started=NOW - timedelta(hours=2), runner="studio-mac-1")
+        expired = job(ARC, conclusion="cancelled", created=created, completed=created + timedelta(hours=24))
+        ok = job(ARC, created=NOW - timedelta(hours=2), started=NOW - timedelta(hours=2), runner="ghostnet-linux-arm64-abc")
         v = sr.decide(None, sr.job_evidence([expired, ok], NOW))
-        self.assertTrue(v["mac"]["online"])
+        self.assertTrue(v["arc"]["online"])
 
     def test_concurrency_cancel_is_not_an_outage(self):
         created = NOW - timedelta(hours=1)
-        cancelled = job(MAC, conclusion="cancelled", created=created, completed=created + timedelta(minutes=5))
+        cancelled = job(ARC, conclusion="cancelled", created=created, completed=created + timedelta(minutes=5))
         v = sr.decide(None, sr.job_evidence([cancelled], NOW))
-        self.assertTrue(v["mac"]["online"])
+        self.assertTrue(v["arc"]["online"])
 
     def test_rerun_sees_its_cancelled_attempt(self):
         # The rescue (or a person) cancelled an attempt whose gate waited 35 minutes.
         created = NOW - timedelta(minutes=40)
-        first = job(MAC, conclusion="cancelled", created=created, completed=created + timedelta(minutes=35))
+        first = job(ARC, conclusion="cancelled", created=created, completed=created + timedelta(minutes=35))
         v = sr.decide(None, sr.job_evidence([first], NOW))
-        self.assertFalse(v["mac"]["online"])
-        self.assertIn("30+ minutes", v["mac"]["why"])
+        self.assertFalse(v["arc"]["online"])
+        self.assertIn("30+ minutes", v["arc"]["why"])
 
     def test_live_wait(self):
         stuck = job(ARC, status="queued", conclusion=None, created=NOW - timedelta(minutes=40))
-        busy = job(MAC, status="in_progress", conclusion=None, created=NOW - timedelta(minutes=5),
-                   started=NOW - timedelta(minutes=4), runner="studio-mac-3")
+        busy = job(BUILD, status="in_progress", conclusion=None, created=NOW - timedelta(minutes=5),
+                   started=NOW - timedelta(minutes=4), runner="studio-build-1")
         v = sr.decide(None, sr.job_evidence([stuck, busy], NOW))
         self.assertFalse(v["arc"]["online"])
-        self.assertTrue(v["mac"]["online"])
+        self.assertTrue(v["build"]["online"])
 
     def test_hosted_jobs_ignored(self):
         created = NOW - timedelta(hours=30)
@@ -188,10 +181,10 @@ class ReadRunnersTest(unittest.TestCase):
         self.assertIn(sr.SECRET_PAGE, problem)
 
     def test_reads_runners(self):
-        gh = FakeGitHub({"/orgs/": {"runners": [runner("studio-mac-1", MAC)]}})
+        gh = FakeGitHub({"/orgs/": {"runners": [runner("studio-build-1", BUILD)]}})
         counts, problem = sr.read_runners("x", gh)
         self.assertIsNone(problem)
-        self.assertEqual(counts["mac"], 1)
+        self.assertEqual(counts["build"], 1)
 
 
 def runs_route(by_status):
@@ -222,20 +215,20 @@ class PickTest(unittest.TestCase):
     def test_crash_keeps_studio_routes(self):
         gh = FakeGitHub(errors={"/repos/": sr.HTTPError(500, "boom")})
         out, summary, log = self.run_pick(gh)
-        self.assertEqual(out, "mac=true\narc=true\nbuild=true\n")
+        self.assertEqual(out, "arc=true\nbuild=true\n")
         self.assertIn("check failed", summary)
 
     def test_offline_writes_false_and_warns(self):
         gh = FakeGitHub({"/repos/": {"workflow_runs": []}})
-        rf = FakeGitHub({"/orgs/": {"runners": [runner("studio-mac-1", MAC, "offline")]}})
+        rf = FakeGitHub({"/orgs/": {"runners": [runner("studio-build-1", BUILD, "offline")]}})
         out, summary, log = self.run_pick(gh, rf, {"RUNNER_READ_TOKEN": "x"})
-        self.assertEqual(out, "mac=false\narc=false\nbuild=false\n")
+        self.assertEqual(out, "arc=true\nbuild=false\n")
         self.assertIn("GitHub-hosted fallback", summary)
         self.assertIn("::warning title=Studio runners offline::", log)
 
     def test_token_mode_skips_deep_scan(self):
         gh = FakeGitHub({"/repos/": {"workflow_runs": []}})
-        rf = FakeGitHub({"/orgs/": {"runners": [runner("studio-mac-1", MAC)]}})
+        rf = FakeGitHub({"/orgs/": {"runners": [runner("studio-build-1", BUILD)]}})
         self.run_pick(gh, rf, {"RUNNER_READ_TOKEN": "x"})
         self.assertEqual(gh.calls, 2)  # queued and in_progress lists only
 
@@ -247,7 +240,7 @@ class PickTest(unittest.TestCase):
                   "updated_at": iso(NOW - timedelta(minutes=1))} for i in range(1, 149)]
         created = NOW - timedelta(minutes=40)
         waited = {"id": 99, "created_at": iso(created), "updated_at": iso(created + timedelta(minutes=38))}
-        jobs = {99: [job(MAC, conclusion="cancelled", created=created, completed=created + timedelta(minutes=38))]}
+        jobs = {99: [job(ARC, conclusion="cancelled", created=created, completed=created + timedelta(minutes=38))]}
         fetched = []
 
         def answer(path):
@@ -261,7 +254,7 @@ class PickTest(unittest.TestCase):
             return {"workflow_runs": []}
         gh = FakeGitHub({"/repos/": answer})
         out, summary, log = self.run_pick(gh)
-        self.assertEqual(out, "mac=false\narc=false\nbuild=false\n")
+        self.assertEqual(out, "arc=false\nbuild=false\n")
         self.assertEqual(fetched, [99])  # fresh cancels cost no job lookups
 
 
@@ -271,7 +264,7 @@ class RescueTest(unittest.TestCase):
                            "html_url": "https://example/run/10"}
         self.jobs = [job(HOSTED, name="Studio runners", created=NOW - timedelta(hours=1),
                          started=NOW - timedelta(hours=1), runner="GitHub Actions 1"),
-                     job(MAC, status="queued", conclusion=None, name="Manet merge gate",
+                     job(ARC, status="queued", conclusion=None, name="Manet merge gate",
                          created=NOW - timedelta(hours=1))]
 
     def gh(self, runs, jobs, extra=None):
@@ -306,7 +299,7 @@ class RescueTest(unittest.TestCase):
 
     def test_nothing_when_online(self):
         gh = self.gh({"queued": [self.queued_run]}, self.jobs)
-        rf = FakeGitHub({"/orgs/": {"runners": [runner("studio-mac-1", MAC)]}})
+        rf = FakeGitHub({"/orgs/": {"runners": [runner("ghostnet-gate-abc", ["ghostnet-gate"])]}})
         with redirect_stdout(io.StringIO()):
             sr.rescue(gh, REPO, NOW, "x", runner_fetch=rf, sleep=lambda s: None)
         self.assertEqual(gh.posts, [])

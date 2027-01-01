@@ -1,7 +1,7 @@
 # Studio runner fallback
 
-Same-repository CI in the ghostnet-labs repos runs on the Mac Studio: the
-macOS runners on the host (`mac`), the ARC pods in the `ci-k3s` VM (`arc`:
+Same-repository CI in the ghostnet-labs repos runs on the Mac Studio, in
+virtual machines: the ARC pods in the `ci-k3s` VM (`arc`:
 `ghostnet-linux-arm64`, `ghostnet-linux-arm64-large`, `ghostnet-gate`) and the
 OpenWrt builders (`build`: `openwrt-build`). When the Studio is off, those jobs
 wait 24 hours and GitHub cancels them, so the merge gates never pass (from
@@ -22,7 +22,6 @@ jobs:
     permissions:
       actions: read
     outputs:
-      mac: ${{ steps.pick.outputs.mac }}
       arc: ${{ steps.pick.outputs.arc }}
       build: ${{ steps.pick.outputs.build }}
     steps:
@@ -33,7 +32,7 @@ jobs:
   gate:
     needs: studio
     if: ${{ !cancelled() && github.event.action != 'closed' }}
-    runs-on: ${{ github.event.pull_request.head.repo.full_name == github.repository && needs.studio.outputs.mac != 'false' && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.studio.outputs.arc != 'false' && 'ghostnet-gate' || 'ubuntu-24.04' }}
 ```
 
 `project/scripts/add_studio_fallback.py WORKFLOW --sha SHA JOB=POOL` writes
@@ -52,12 +51,10 @@ Safety:
 
 `studio_runners.py pick` (the action runs it, Python 3 standard library):
 
-- **With `RUNNER_READ_TOKEN`**: the org runner list. `mac` and `build` are
-  offline when none of their runners is online (retired `gh-ubuntu*` and
-  `studio-ubuntu-*` registrations are ignored). ARC pods are listed only while
-  they run, so `arc` is online while any ARC pod or any macOS runner on the same
-  host is online, and offline when the macOS runners are offline too or when no
-  pod is listed and an ARC job has waited 30+ minutes.
+- **With `RUNNER_READ_TOKEN`**: the org runner list. `build` is offline when none
+  of its runners is online (retired `gh-ubuntu*` and `studio-ubuntu-*`
+  registrations are ignored). ARC pods are listed only while they run, so `arc`
+  is offline when no pod is listed and an ARC job has waited 30+ minutes.
 - **Without it**, or when GitHub rejects it: this repository's own recent jobs.
   A pool is offline when one of its jobs has waited 30+ minutes, or was
   cancelled after waiting 30+ minutes without a runner (earlier attempts of a

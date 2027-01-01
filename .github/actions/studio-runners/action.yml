@@ -1,6 +1,6 @@
 name: Studio runners
 description: >-
-  Says which Mac Studio runner pools are online (mac, arc, build), so a job can
+  Says which Mac Studio runner pools are online (arc, build), so a job can
   fall back to a GitHub-hosted runner while its pool is offline. Never fails:
   a missing answer keeps the self-hosted route. See tools/studio-runners.
 inputs:
@@ -13,9 +13,6 @@ inputs:
     required: false
     default: ${{ github.token }}
 outputs:
-  mac:
-    description: "'false' while the Studio's macOS runners are offline"
-    value: ${{ steps.check.outputs.mac }}
   arc:
     description: "'false' while the ARC pools (ghostnet-linux-arm64, -large, ghostnet-gate) are offline"
     value: ${{ steps.check.outputs.arc }}

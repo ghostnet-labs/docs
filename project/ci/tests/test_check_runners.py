@@ -500,12 +500,6 @@ jobs:{studio}
 """)
         return rules(cr.check_workflow("r", "w.yml", doc))
 
-    def test_mac_plain_form(self):
-        ro = ("${{ github.event.pull_request.head.repo.full_name == github.repository && "
-              "needs.studio.outputs.mac != 'false' && fromJSON('[\"self-hosted\", \"macOS\", \"ARM64\"]') "
-              "|| 'ubuntu-24.04' }}")
-        self.assertEqual(self.check(ro), [])
-
     def test_arc_event_form(self):
         ro = ("${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == "
               "github.repository) && needs.studio.outputs.arc != 'false' && 'ghostnet-linux-arm64' || 'ubuntu-24.04' }}")
@@ -529,22 +523,22 @@ jobs:{studio}
         self.assertEqual(self.check(ro), [("t", "fork-pr-self-hosted")])
 
     def test_term_cannot_replace_the_fork_guard(self):
-        ro = ("${{ needs.studio.outputs.mac != 'false' && fromJSON('[\"self-hosted\", \"macOS\", \"ARM64\"]') "
+        ro = ("${{ needs.studio.outputs.build != 'false' && fromJSON('[\"self-hosted\", \"openwrt-build\"]') "
               "|| 'ubuntu-24.04' }}")
         self.assertEqual(self.check(ro), [("t", "fork-pr-self-hosted")])
 
     def test_inverted_term_rejected(self):
         ro = ("${{ github.event.pull_request.head.repo.full_name == github.repository && "
-              "needs.studio.outputs.mac == 'false' && fromJSON('[\"self-hosted\", \"macOS\", \"ARM64\"]') "
+              "needs.studio.outputs.build == 'false' && fromJSON('[\"self-hosted\", \"openwrt-build\"]') "
               "|| 'ubuntu-24.04' }}")
         self.assertEqual(self.check(ro), [("t", "fork-pr-self-hosted")])
 
     def test_reusable_input_form(self):
         doc = wf("""
-on: {workflow_call: {inputs: {studio_mac: {type: string, default: 'true'}}}}
+on: {workflow_call: {inputs: {studio_build: {type: string, default: 'true'}}}}
 jobs:
   t:
-    runs-on: ${{ github.event.pull_request.head.repo.full_name == github.repository && inputs.studio_mac != 'false' && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ github.event.pull_request.head.repo.full_name == github.repository && inputs.studio_build != 'false' && fromJSON('["self-hosted", "openwrt-build"]') || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps: []
 """)
@@ -580,7 +574,7 @@ jobs:
   gate:
     name: Manet merge gate
     if: github.event.action != 'closed'
-    runs-on: ${{ github.event.pull_request.head.repo.full_name == github.repository && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'ghostnet-gate' || 'ubuntu-24.04' }}
     timeout-minutes: 350
     steps:
       - run: echo gate
@@ -604,13 +598,13 @@ jobs:
 
 class AddStudioFallbackTest(unittest.TestCase):
     def test_gate_passes_policy(self):
-        out = asf.apply(GATE, SHA, {"gate": "mac"}, "github.event.action != 'closed'")
+        out = asf.apply(GATE, SHA, {"gate": "arc"}, "github.event.action != 'closed'")
         doc = yaml.safe_load(out)
         self.assertEqual(cr.check_workflow("r", "w.yml", doc), [])
         gate = doc["jobs"]["gate"]
         self.assertEqual(gate["needs"], "studio")
         self.assertEqual(gate["if"], "${{ !cancelled() && github.event.action != 'closed' }}")
-        self.assertIn("needs.studio.outputs.mac != 'false' && fromJSON", gate["runs-on"])
+        self.assertIn("needs.studio.outputs.arc != 'false' && 'ghostnet-gate'", gate["runs-on"])
         self.assertEqual(doc["jobs"]["studio"]["if"], "github.event.action != 'closed'")
 
     def test_chained_jobs_keep_their_needs(self):
@@ -622,7 +616,7 @@ class AddStudioFallbackTest(unittest.TestCase):
         self.assertEqual(test["if"], "${{ !cancelled() && needs.lint.result == 'success' }}")
 
     def test_rerun_moves_only_the_pin(self):
-        once = asf.apply(GATE, SHA, {"gate": "mac"})
+        once = asf.apply(GATE, SHA, {"gate": "arc"})
         other = "f" * 40
-        twice = asf.apply(once, other, {"gate": "mac"})
+        twice = asf.apply(once, other, {"gate": "arc"})
         self.assertEqual(twice, once.replace(SHA, other))

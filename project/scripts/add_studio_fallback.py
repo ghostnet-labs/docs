@@ -3,7 +3,7 @@
 
   add_studio_fallback.py WORKFLOW --sha DOCS_SHA JOB=POOL [JOB=POOL ...] [--studio-if EXPR]
 
-POOL is mac, arc or build. The script adds a `studio` job (one step: the docs
+POOL is arc or build. The script adds a `studio` job (one step: the docs
 action .github/actions/studio-runners pinned at DOCS_SHA, on the pinned hosted
 image) and, for each named job:
 
@@ -30,7 +30,7 @@ HOSTED_IMAGE = "ubuntu-24.04"
 ACTION = "ghostnet-labs/docs/.github/actions/studio-runners"
 ACTION_PIN = re.compile(re.escape(ACTION) + r"@[0-9a-f]{40}")
 PICK = re.compile(r"&& (fromJSON\('\[|'ghostnet-)")
-TERM = re.compile(r"needs\.studio\.outputs\.(mac|arc|build) != 'false' && ")
+TERM = re.compile(r"needs\.studio\.outputs\.(arc|build) != 'false' && ")
 
 
 def studio_job(sha: str, studio_if: str | None) -> str:
@@ -46,7 +46,6 @@ def studio_job(sha: str, studio_if: str | None) -> str:
         "    permissions:\n"
         "      actions: read\n"
         "    outputs:\n"
-        "      mac: ${{ steps.pick.outputs.mac }}\n"
         "      arc: ${{ steps.pick.outputs.arc }}\n"
         "      build: ${{ steps.pick.outputs.build }}\n"
         "    steps:\n"
@@ -136,15 +135,15 @@ def main(argv=None) -> int:
     ap.add_argument("workflow", type=Path)
     ap.add_argument("--sha", required=True, help="docs commit that holds the studio-runners action")
     ap.add_argument("--studio-if", help="if: for the studio job, e.g. the gate's \"github.event.action != 'closed'\"")
-    ap.add_argument("jobs", nargs="*", help="JOB=POOL (mac, arc or build)")
+    ap.add_argument("jobs", nargs="*", help="JOB=POOL (arc or build)")
     args = ap.parse_args(argv)
     if not re.fullmatch(r"[0-9a-f]{40}", args.sha):
         ap.error("--sha must be a full commit sha")
     jobs = {}
     for spec in args.jobs:
         job, _, pool = spec.partition("=")
-        if pool not in ("mac", "arc", "build"):
-            ap.error(f"{spec}: POOL must be mac, arc or build")
+        if pool not in ("arc", "build"):
+            ap.error(f"{spec}: POOL must be arc or build")
         jobs[job] = pool
     args.workflow.write_text(apply(args.workflow.read_text(), args.sha, jobs, args.studio_if))
     return 0
